@@ -43,12 +43,36 @@ export const SignIn = ({
   }, [jumpToIndex, searchParams]);
 
   const handleAuthenticated = useCallback(
-    (status: AuthSessionStatus) => {
+    async (status: AuthSessionStatus) => {
       if (status === 'authenticated') {
         if (redirectUrl) {
           if (redirectUrl.toUpperCase() === 'CLOSE_POPUP') {
             window.close();
+            return;
           }
+
+          // External redirect: get a one-time code and redirect with it
+          if (
+            redirectUrl.startsWith('http://') ||
+            redirectUrl.startsWith('https://')
+          ) {
+            try {
+              const response = await fetch(
+                '/api/auth/open-app/sign-in-code',
+                { method: 'POST', credentials: 'include' }
+              );
+              const data = await response.json();
+              const separator = redirectUrl.includes('?') ? '&' : '?';
+              window.location.href = `${redirectUrl}${separator}code=${encodeURIComponent(data.code)}`;
+            } catch {
+              notify.error({
+                title: t['com.affine.auth.toast.title.failed'](),
+                message: 'Failed to generate sign-in code',
+              });
+            }
+            return;
+          }
+
           navigate(redirectUrl, {
             replace: true,
           });
@@ -57,7 +81,7 @@ export const SignIn = ({
         }
       }
     },
-    [handleClose, navigate, redirectUrl]
+    [handleClose, navigate, redirectUrl, t]
   );
 
   const initStep = server ? 'addSelfhosted' : 'signIn';

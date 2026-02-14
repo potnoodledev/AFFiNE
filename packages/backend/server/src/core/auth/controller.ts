@@ -325,6 +325,37 @@ export class AuthController {
     res.send({ id: tokenRecord.credential });
   }
 
+  // Server-to-server endpoint: exchange a one-time code for user details.
+  // Used by external apps (e.g. Zed collab) to complete the sign-in handoff.
+  @Public()
+  @Post('/open-app/exchange')
+  async openAppExchange(@Body() credential: OpenAppSignInCredential) {
+    if (!credential?.code) {
+      throw new InvalidAuthState();
+    }
+
+    const tokenRecord = await this.models.verificationToken.get(
+      TokenType.OpenAppSignIn,
+      credential.code
+    );
+
+    if (!tokenRecord?.credential) {
+      throw new InvalidAuthState();
+    }
+
+    const user = await this.models.user.get(tokenRecord.credential);
+    if (!user) {
+      throw new InvalidAuthState();
+    }
+
+    return {
+      id: user.id,
+      email: user.email,
+      name: user.name,
+      avatar_url: user.avatarUrl,
+    };
+  }
+
   @Public()
   @UseNamedGuard('version')
   @Post('/magic-link')
